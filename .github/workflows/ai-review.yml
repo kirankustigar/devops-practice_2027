@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  models: read
 
 jobs:
   ai-code-review:
@@ -17,12 +18,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install Google GenAI SDK
-        run: pip install -q google-genai
-
-      - name: Run Gemini AI DevOps Review & Comment on PR
+      - name: Run Built-in GitHub AI Review & Comment on PR
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
@@ -30,9 +27,8 @@ jobs:
           git diff origin/main...HEAD > diff.txt
 
           python3 - << 'PYEOF'
-          from google import genai
+          import os, json, urllib.request
 
-          client = genai.Client()
           diff = open("diff.txt").read()[:10000]
           prompt = (
               "You are a Senior DevSecOps Engineer reviewing a Pull Request. "
@@ -40,12 +36,25 @@ jobs:
               "3) Concise improvement tips:\n\n" + diff
           )
 
-          response = client.models.generate_content(
-              model="gemini-2.5-flash",
-              contents=prompt,
+          payload = json.dumps({
+              "model": "openai/gpt-4o-mini",
+              "messages": [{"role": "user", "content": prompt}]
+          }).encode("utf-8")
+
+          req = urllib.request.Request(
+              "https://github.ai",
+              data=payload,
+              headers={
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                  "Content-Type": "application/json"
+              }
           )
 
-          open("review.md", "w").write("## 🤖 AI DevSecOps Review\n\n" + response.text)
+          with urllib.request.urlopen(req) as resp:
+              data = json.loads(resp.read().decode("utf-8"))
+              text = data["choices"][0]["message"]["content"]
+
+          open("review.md", "w").write("## 🤖 AI DevSecOps Review\n\n" + text)
           PYEOF
 
           gh pr comment "$PR_NUMBER" --body-file review.md
