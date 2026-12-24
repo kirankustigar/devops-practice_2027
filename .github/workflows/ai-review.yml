@@ -18,6 +18,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Install GitHub Models CLI
+        run: gh extension install github/gh-models
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Run Built-in GitHub AI Review & Comment on PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -26,35 +31,8 @@ jobs:
           git fetch origin main
           git diff origin/main...HEAD > diff.txt
 
-          python3 - << 'PYEOF'
-          import os, json, urllib.request
-
-          diff = open("diff.txt").read()[:10000]
-          prompt = (
-              "You are a Senior DevSecOps Engineer reviewing a Pull Request. "
-              "Provide: 1) Summary of changes, 2) Security & Best Practice Review, "
-              "3) Concise improvement tips:\n\n" + diff
-          )
-
-          payload = json.dumps({
-              "model": "openai/gpt-4o-mini",
-              "messages": [{"role": "user", "content": prompt}]
-          }).encode("utf-8")
-
-          req = urllib.request.Request(
-              "https://github.ai",
-              data=payload,
-              headers={
-                  "Authorization": "Bearer " + os.environ["GH_TOKEN"],
-                  "Content-Type": "application/json"
-              }
-          )
-
-          with urllib.request.urlopen(req) as resp:
-              data = json.loads(resp.read().decode("utf-8"))
-              text = data["choices"][0]["message"]["content"]
-
-          open("review.md", "w").write("## 🤖 AI DevSecOps Review\n\n" + text)
-          PYEOF
+          echo "## 🤖 AI DevSecOps Review" > review.md
+          echo "" >> review.md
+          gh models run openai/gpt-4o-mini "You are a Senior DevSecOps Engineer reviewing a Pull Request. Provide: 1) Summary of changes, 2) Security & Best Practice Review, 3) Concise improvement tips:" < diff.txt >> review.md
 
           gh pr comment "$PR_NUMBER" --body-file review.md
