@@ -25,43 +25,30 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           git fetch origin main
-          export DIFF=$(git diff origin/main...HEAD)
-          python3 - << 'PYEOF'
-          import os, json, urllib.request
+          git diff origin/main...HEAD > diff.txt
+          
+          python3 -c '
+          import json
+          diff = open("diff.txt").read()[:10000]
+          prompt = "You are a Senior DevSecOps Engineer reviewing a Pull Request. Summarize the changes, check security/best practices, and give concise improvement tips:\n\n" + diff
+          json.dump({"contents": [{"parts": [{"text": prompt}]}]}, open("req.json", "w"))
+          '
 
-          api_key = os.environ["GEMINI_API_KEY"]
-          diff = os.environ.get("DIFF", "")[:12000]
+          curl -s -X POST \
+            -H "Content-Type: application/json" \
+            -d @req.json \
+            "https://googleapis.com{GEMINI_API_KEY}" > resp.json
 
-          prompt = f"""You are a Senior DevSecOps Engineer reviewing a Pull Request.
-          Analyze the following git diff and provide:
-          1. Summary of changes
-          2. Security & Best Practice Review
-          3. Actionable improvement tips (keep it concise).
+          python3 -c '
+          import json
+          resp = json.load(open("resp.json"))
+          text = resp["candidates"][0]["content"]["parts"][0]["text"]
+          json.dump({"body": "## 🤖 AI DevSecOps Review\n\n" + text}, open("comment.json", "w"))
+          '
 
-          Git Diff:
-          {diff}"""
-
-          host = "https://googleapis.com"
-          path = f"/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
-          url = f"https://{host}{path}"
-
-          payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
-          req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-
-          with urllib.request.urlopen(req) as resp:
-              data = json.loads(resp.read().decode("utf-8"))
-              review_text = data["candidates"][0]["content"]["parts"][0]["text"]
-
-          comment_body = json.dumps({"body": f"## 🤖 AI DevSecOps Review\n\n{review_text}"}).encode("utf-8")
-          gh_host = "https://github.com"
-          gh_path = f"/repos/{os.environ['REPO']}/issues/{os.environ['PR_NUMBER']}/comments"
-          gh_url = f"https://{gh_host}{gh_path}"
-
-          gh_req = urllib.request.Request(gh_url, data=comment_body, headers={
-              "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
-              "Accept": "application/vnd.github+json",
-              "Content-Type": "application/json"
-          })
-          urllib.request.urlopen(gh_req)
-          print("AI Review posted successfully!")
-          PYEOF
+          curl -s -X POST \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/json" \
+            -d @comment.json \
+            "https://github.com{REPO}/issues/${PR_NUMBER}/comments"
