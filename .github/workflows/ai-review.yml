@@ -17,6 +17,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Install Google GenAI SDK
+        run: pip install -q google-genai
+
       - name: Run Gemini AI DevOps Review & Comment on PR
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -27,22 +30,22 @@ jobs:
           git diff origin/main...HEAD > diff.txt
 
           python3 - << 'PYEOF'
-          import os, json, urllib.request
+          from google import genai
 
+          client = genai.Client()
           diff = open("diff.txt").read()[:10000]
-          prompt = "You are a Senior DevSecOps Engineer reviewing a Pull Request. Summarize the changes, check security/best practices, and give concise improvement tips:\n\n" + diff
+          prompt = (
+              "You are a Senior DevSecOps Engineer reviewing a Pull Request. "
+              "Provide: 1) Summary of changes, 2) Security & Best Practice Review, "
+              "3) Concise improvement tips:\n\n" + diff
+          )
 
-          domain = "generativelanguage" + ".googleapis.com"
-          url = f"https://{domain}/v1beta/models/gemini-2.5-flash:generateContent?key=" + os.environ["GEMINI_API_KEY"]
+          response = client.models.generate_content(
+              model="gemini-2.5-flash",
+              contents=prompt,
+          )
 
-          payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
-          req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-
-          with urllib.request.urlopen(req) as resp:
-              data = json.loads(resp.read().decode("utf-8"))
-              text = data["candidates"][0]["content"]["parts"][0]["text"]
-
-          open("review.md", "w").write("## 🤖 AI DevSecOps Review\n\n" + text)
+          open("review.md", "w").write("## 🤖 AI DevSecOps Review\n\n" + response.text)
           PYEOF
 
           gh pr comment "$PR_NUMBER" --body-file review.md
