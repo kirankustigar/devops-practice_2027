@@ -15,7 +15,7 @@ jobs:
       - name: Checkout PR Code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Run Gemini AI DevOps Review & Comment on PR
         env:
@@ -24,7 +24,8 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
-          DIFF=$(git diff origin/main...HEAD)
+          git fetch origin main
+          export DIFF=$(git diff origin/main...HEAD)
           python3 - << 'PYEOF'
           import os, json, urllib.request
 
@@ -32,15 +33,15 @@ jobs:
           diff = os.environ.get("DIFF", "")[:12000]
 
           prompt = f"""You are a Senior DevSecOps Engineer reviewing a Pull Request.
-          Analyze the following git diff (Dockerfile, HTML, or YAML changes) and provide:
+          Analyze the following git diff and provide:
           1. Summary of changes
-          2. Security & Best Practice Review (check root user, image size, secrets, syntax)
-          3. Actionable improvement tips (keep it concise and clear).
+          2. Security & Best Practice Review
+          3. Actionable improvement tips (keep it concise).
 
           Git Diff:
           {diff}"""
 
-          url = f"https://googleapis.com{api_key}"
+          url = "https://googleapis.com" + api_key
           payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
           req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
 
