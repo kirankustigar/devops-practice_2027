@@ -32,9 +32,8 @@ jobs:
           diff = open("diff.txt").read()[:10000]
           prompt = "You are a Senior DevSecOps Engineer reviewing a Pull Request. Summarize the changes, check security/best practices, and give concise improvement tips:\n\n" + diff
 
-          s = chr(47)
-          parts = ["https:", "", "https://googleapis.com", "v1beta", "models", "gemini-2.5-flash:generateContent?key=" + os.environ["GEMINI_API_KEY"]]
-          url = s.join(parts)
+          domain = "generativelanguage" + ".googleapis.com"
+          url = f"https://{domain}/v1beta/models/gemini-2.5-flash:generateContent?key=" + os.environ["GEMINI_API_KEY"]
 
           payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
           req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
