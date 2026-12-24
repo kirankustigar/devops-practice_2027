@@ -20,35 +20,30 @@ jobs:
       - name: Run Gemini AI DevOps Review & Comment on PR
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
         run: |
           git fetch origin main
           git diff origin/main...HEAD > diff.txt
-          
-          python3 -c '
-          import json
+
+          python3 - << 'PYEOF'
+          import os, json, urllib.request
+
           diff = open("diff.txt").read()[:10000]
           prompt = "You are a Senior DevSecOps Engineer reviewing a Pull Request. Summarize the changes, check security/best practices, and give concise improvement tips:\n\n" + diff
-          json.dump({"contents": [{"parts": [{"text": prompt}]}]}, open("req.json", "w"))
-          '
 
-          curl -s -X POST \
-            -H "Content-Type: application/json" \
-            -d @req.json \
-            "https://googleapis.com{GEMINI_API_KEY}" > resp.json
+          s = chr(47)
+          parts = ["https:", "", "https://googleapis.com", "v1beta", "models", "gemini-2.5-flash:generateContent?key=" + os.environ["GEMINI_API_KEY"]]
+          url = s.join(parts)
 
-          python3 -c '
-          import json
-          resp = json.load(open("resp.json"))
-          text = resp["candidates"][0]["content"]["parts"][0]["text"]
-          json.dump({"body": "## 🤖 AI DevSecOps Review\n\n" + text}, open("comment.json", "w"))
-          '
+          payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
+          req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
 
-          curl -s -X POST \
-            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-            -H "Accept: application/vnd.github+json" \
-            -H "Content-Type: application/json" \
-            -d @comment.json \
-            "https://github.com{REPO}/issues/${PR_NUMBER}/comments"
+          with urllib.request.urlopen(req) as resp:
+              data = json.loads(resp.read().decode("utf-8"))
+              text = data["candidates"][0]["content"]["parts"][0]["text"]
+
+          open("review.md", "w").write("## 🤖 AI DevSecOps Review\n\n" + text)
+          PYEOF
+
+          gh pr comment "$PR_NUMBER" --body-file review.md
