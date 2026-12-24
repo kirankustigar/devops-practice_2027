@@ -1,4 +1,4 @@
-name: DevSecOps Build, Snyk Scan & Deploy
+name: DevSecOps Build, Snyk + Trivy Scan & Deploy
 
 on:
   push:
@@ -22,21 +22,29 @@ jobs:
         run: |
           docker build -t ${{ secrets.DOCKER_USERNAME }}/my-web-app:${{ github.sha }} -t ${{ secrets.DOCKER_USERNAME }}/my-web-app:latest .
 
-      - name: 4. Snyk Container Security Scan
+      - name: 4. Trivy Container Security Scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ secrets.DOCKER_USERNAME }}/my-web-app:${{ github.sha }}
+          format: 'table'
+          exit-code: '0'
+          severity: 'CRITICAL,HIGH'
+
+      - name: 5. Snyk Container Security Scan
         uses: snyk/actions/docker@master
         continue-on-error: true
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:
           image: ${{ secrets.DOCKER_USERNAME }}/my-web-app:${{ github.sha }}
-          args: --severity-threshold=high
+          args: --severity-threshold=high --monitor
 
-      - name: 5. Push Image to Docker Hub
+      - name: 6. Push Image to Docker Hub
         run: |
           docker push ${{ secrets.DOCKER_USERNAME }}/my-web-app:${{ github.sha }}
           docker push ${{ secrets.DOCKER_USERNAME }}/my-web-app:latest
 
-      - name: 6. Deploy & Health Check on EC2
+      - name: 7. Deploy & Health Check on EC2
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.EC2_HOST }}
