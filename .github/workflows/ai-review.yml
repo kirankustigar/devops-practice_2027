@@ -41,7 +41,10 @@ jobs:
           Git Diff:
           {diff}"""
 
-          url = "https://googleapis.com" + api_key
+          host = "https://googleapis.com"
+          path = f"/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+          url = f"https://{host}{path}"
+
           payload = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
           req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
 
@@ -50,7 +53,10 @@ jobs:
               review_text = data["candidates"][0]["content"]["parts"][0]["text"]
 
           comment_body = json.dumps({"body": f"## 🤖 AI DevSecOps Review\n\n{review_text}"}).encode("utf-8")
-          gh_url = f"https://github.com{os.environ['REPO']}/issues/{os.environ['PR_NUMBER']}/comments"
+          gh_host = "https://github.com"
+          gh_path = f"/repos/{os.environ['REPO']}/issues/{os.environ['PR_NUMBER']}/comments"
+          gh_url = f"https://{gh_host}{gh_path}"
+
           gh_req = urllib.request.Request(gh_url, data=comment_body, headers={
               "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}",
               "Accept": "application/vnd.github+json",
