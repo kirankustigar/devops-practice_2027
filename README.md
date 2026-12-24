@@ -1,4 +1,6 @@
-Automated CI/CD Pipeline with GitHub Actions, Docker & AWS EC2
+AI-Assisted DevSecOps Pipeline on AWS EC2
+
+
 
 
 
@@ -6,34 +8,30 @@ Automated CI/CD Pipeline with GitHub Actions, Docker & AWS EC2
 
 Project Overview
 
-An end-to-end automated CI/CD pipeline that eliminates manual server deployments. Whenever code is pushed or merged via a Pull Request into the main branch, GitHub Actions automatically builds a lightweight Nginx Docker image, pushes it to Docker Hub, and deploys it to an AWS EC2 Ubuntu server over SSH with zero manual intervention.
+A production-grade AI-Assisted DevSecOps workflow built on AWS EC2. Whenever a developer opens a Pull Request, GitHub Models AI automatically reviews code and security practices and posts feedback directly on the PR. Once merged into main, GitHub Actions builds an OS-patched Docker image, scans it with Trivy and Snyk, tags it with the exact Git Commit SHA, pushes it to Docker Hub, deploys it to AWS EC2, and verifies service health—while Prometheus monitors server metrics in real time.
 
-Architecture & Workflow
+End-to-End Architecture
 
 Show Code
 Download diagram SVG
 
 Tech Stack
 
-• Version Control & CI/CD: Git, GitHub, GitHub Actions (.github/workflows/deploy.yml)
-• Containerization & Registry: Docker, Nginx Alpine, Docker Hub
-• Cloud Infrastructure: AWS EC2 (Ubuntu LTS), AWS Security Groups
-• Automation & Scripting: Linux Bash (health_check.sh, server_check.sh, cleanup_logs.sh)
+• CI/CD & AIOps: GitHub Actions (deploy.yml, ai-review.yml), GitHub Models (gpt-4o-mini via gh-models)
+• Container Security (DevSecOps): Trivy, Snyk Container & Code Analysis, Alpine OS patching (apk upgrade)
+• Containers & Registry: Docker, Nginx Stable Alpine, Docker Hub (Git SHA versioning)
+• Cloud & Observability: AWS EC2 (Ubuntu LTS), Security Groups, Prometheus, Node Exporter
+• Automation: Linux Bash scripting (health_check.sh, server_check.sh, cleanup_logs.sh)
 
-Key Features Implemented
+Key DevSecOps & AIOps Highlights
 
-• Zero-Touch Deployments: Merging a Pull Request to main automatically builds and updates the live application within ~25 seconds.
-• Secure Credential Management: All sensitive values (DOCKER_USERNAME, DOCKER_PASSWORD, EC2_HOST, EC2_SSH_KEY) are encrypted using GitHub Repository Secrets—zero hardcoded credentials in code.
-• Idempotent Container Rollout: Uses docker rm -f web1 || true in the deployment script so initial deployments and subsequent updates run cleanly without port conflicts.
-• Lightweight Production Image: Built on nginx:alpine to minimize image size, build duration, and memory footprint on EC2.
+• Automated AI Code Reviews: Every Pull Request triggers .github/workflows/ai-review.yml to summarize changes, audit security practices, and post actionable feedback automatically.
+• Shift-Left Vulnerability Remediation: Scanned base images with Trivy and Snyk, identified upstream Alpine busybox CVEs, and remediated them via RUN apk upgrade --no-cache to achieve 0 High/Critical vulnerabilities.
+• Traceable Version Tagging: Every image is tagged with ${{ github.sha }} alongside :latest for instant version tracking and rollbacks.
+• Post-Deploy Verification: Runs an automated curl -f http://localhost:8080 health check after container startup to guarantee live availability.
+• Real-Time Telemetry: Monitored EC2 memory, CPU, and uptime using Prometheus (:9090) and Node Exporter (:9100).
 
 Repository Structure
 
 Show Code
 Download diagram SVG
-
-How to Reproduce This Setup
-
-1. Launch AWS EC2: Provision an Ubuntu EC2 instance, install docker.io, and open inbound ports 22 (SSH) and 8080 (HTTP).
-2. Configure GitHub Secrets: Add DOCKER_USERNAME, DOCKER_PASSWORD (Repo Read & Write PAT), EC2_HOST, and EC2_SSH_KEY under Settings → Secrets and variables → Actions.
-3. Trigger Pipeline: Open a Pull Request and merge changes into main to trigger an automated build and deployment to http://<EC2_PUBLIC_IP>:8080.
